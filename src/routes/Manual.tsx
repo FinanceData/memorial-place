@@ -20,18 +20,29 @@ const ALL_FILES = [
 const FILES = ALL_FILES.filter((f) => __HOST__ !== 'artifact' || !f.web);
 /** 자막 파일(.vtt)도 Claude 아티팩트에서는 내보내지 않는다(415). 자막은 영상 화면에 이미 들어 있다. */
 const HAS_VTT = __HOST__ !== 'artifact';
+/** 오프라인 판을 파일로 연 경우(file://): fetch로 파일을 확인할 수 없으니(콘솔 에러) 확인하지 않는다 */
+const LOCAL_FILE = __HOST__ === 'file' && location.protocol === 'file:';
+/** HTML 한 파일 판(scripts/package-offline.py가 표시를 넣는다): 영상·내려받을 파일이 옆에 없고, 그림은 본문에 들어 있다 */
+const SINGLE = __HOST__ === 'file' && document.querySelector('meta[name="locipass-bundle"][content="single"]') !== null;
+const ASSETS = [...FILES.map((x) => x.file), ...(HAS_VTT ? ['demo.vtt'] : []), 'poster.jpg'];
+/** 영상 파일을 열지 못했을 때(ZIP 안에서 바로 열었거나 파일이 빠졌을 때) 영상 자리에 보일 안내 */
+const VIDEO_LOST =
+  __HOST__ === 'file'
+    ? '시연 영상 파일을 찾지 못했어요. ZIP으로 받았다면 압축을 모두 푼 뒤 index.html을 다시 열어 주세요.'
+    : '시연 영상을 불러오지 못했어요. 잠시 뒤 페이지를 새로 고쳐 주세요.';
 
 type Avail = Record<string, boolean | undefined>;
 
-/** 배포본에 파일이 있는지 HEAD로 확인(확인할 수 없으면 있다고 본다) */
+/** 배포본에 파일이 있는지 HEAD로 확인한다. 파일로 연 오프라인 판은 폴더 판이면 있다고, 한 파일 판이면 없다고 본다 */
 function useAvailability(): Avail {
-  const [avail, setAvail] = useState<Avail>({});
+  const [avail, setAvail] = useState<Avail>(() => (LOCAL_FILE || SINGLE ? Object.fromEntries(ASSETS.map((f) => [f, !SINGLE])) : {}));
   useEffect(() => {
+    if (LOCAL_FILE || SINGLE) return;
     let live = true;
-    for (const f of [...FILES.map((x) => x.file), ...(HAS_VTT ? ['demo.vtt'] : []), 'poster.jpg']) {
+    for (const f of ASSETS) {
       fetch(manualAsset(f), { method: 'HEAD' })
         .then((r) => live && setAvail((a) => ({ ...a, [f]: r.ok && !(r.headers.get('content-type') ?? '').includes('text/html') })))
-        .catch(() => live && setAvail((a) => ({ ...a, [f]: location.protocol === 'file:' })));
+        .catch(() => live && setAvail((a) => ({ ...a, [f]: false })));
     }
     return () => {
       live = false;
@@ -47,7 +58,8 @@ export default function Manual() {
   const canSave = useDownloadsAvailable();
   const showBanner = useAppStore((s) => s.showBanner);
   const resolve = (src: string) => (/^(https?:|data:|\/)/.test(src) ? src : manualAsset(src.replace(/^\.?\/?/, '')));
-  const videoReady = avail['demo.mp4'] !== false;
+  const [videoLost, setVideoLost] = useState(false);
+  const videoReady = avail['demo.mp4'] !== false && !videoLost;
 
   const download = async (f: (typeof FILES)[number]) => {
     const r = await saveBundledFile(manualAsset(f.file), f.save);
@@ -61,39 +73,47 @@ export default function Manual() {
       <h1 className="m-0 mb-4 text-[30px] font-extrabold leading-tight">사용설명서</h1>
 
       <section className="panel mb-6 overflow-hidden" aria-label="시연 영상과 내려받기">
-        {videoReady ? (
-          <video
-            className="block aspect-video w-full bg-black"
-            controls
-            preload="metadata"
-            playsInline
-            poster={avail['poster.jpg'] ? manualAsset('poster.jpg') : undefined}
-            data-testid="manual-video"
-          >
-            <source src={manualAsset('demo.mp4')} type="video/mp4" />
-            {HAS_VTT && avail['demo.vtt'] !== false && <track kind="subtitles" src={manualAsset('demo.vtt')} srcLang="ko" label="한국어(영상에 자막이 이미 들어 있음)" />}
-          </video>
-        ) : (
-          <div className="grid aspect-video place-items-center bg-ink/5 text-sub" data-testid="manual-video">
-            시연 영상을 준비하고 있어요.
-          </div>
-        )}
-        {canSave === false ? (
-          <p className="m-0 p-4 text-[14px] text-sub" data-testid="dl-off">
-            이 화면에서는 파일을 내려받을 수 없어요. 영상과 아래 본문은 여기서 그대로 볼 수 있고, 파일은 서비스 주소를 브라우저에서 직접 열면 내려받을 수 있어요.
+        {SINGLE ? (
+          <p className="m-0 p-4 text-[14px] text-sub" data-testid="single-note">
+            이 화면은 HTML 파일 하나로 연 판이라 시연 영상과 내려받을 파일(사용설명서 PDF·발표자료)이 들어 있지 않아요. 영상과 파일은 함께 제출한 자료에서 볼 수 있고, 아래 본문과 그림은 여기서 그대로 읽을 수 있어요.
           </p>
         ) : (
-        <div className="flex flex-wrap gap-2 p-4">
-          {FILES.map((f) => {
-            const off = avail[f.file] === false;
-            return (
-              <button key={f.key} type="button" className="btn flex-1 whitespace-nowrap" disabled={off} onClick={() => void download(f)} data-testid={`dl-${f.key}`} aria-label={`${f.label} 내려받기`}>
-                {f.icon} {f.label}
-                {off ? ' (준비 중)' : ''}
-              </button>
-            );
-          })}
-        </div>
+          <>
+            {videoReady ? (
+              <video
+                className="block aspect-video w-full bg-black"
+                controls
+                preload="metadata"
+                playsInline
+                poster={avail['poster.jpg'] ? manualAsset('poster.jpg') : undefined}
+                data-testid="manual-video"
+              >
+                <source src={manualAsset('demo.mp4')} type="video/mp4" onError={() => setVideoLost(true)} />
+                {HAS_VTT && avail['demo.vtt'] !== false && <track kind="subtitles" src={manualAsset('demo.vtt')} srcLang="ko" label="한국어(영상에 자막이 이미 들어 있음)" />}
+              </video>
+            ) : (
+              <div className="grid aspect-video place-items-center bg-ink/5 p-6 text-center text-sub" data-testid="manual-video">
+                {videoLost ? VIDEO_LOST : '시연 영상을 준비하고 있어요.'}
+              </div>
+            )}
+            {canSave === false ? (
+              <p className="m-0 p-4 text-[14px] text-sub" data-testid="dl-off">
+                이 화면에서는 파일을 내려받을 수 없어요. 영상과 아래 본문은 여기서 그대로 볼 수 있고, 파일은 서비스 주소를 브라우저에서 직접 열면 내려받을 수 있어요.
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-2 p-4">
+                {FILES.map((f) => {
+                  const off = avail[f.file] === false;
+                  return (
+                    <button key={f.key} type="button" className="btn flex-1 whitespace-nowrap" disabled={off} onClick={() => void download(f)} data-testid={`dl-${f.key}`} aria-label={`${f.label} 내려받기`}>
+                      {f.icon} {f.label}
+                      {off ? ' (준비 중)' : ''}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </>
         )}
       </section>
 

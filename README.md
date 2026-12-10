@@ -35,7 +35,8 @@
 | --- | --- | --- |
 | `npm run build` | `dist/` — 일반 정적 사이트(주소 경로 방식) | Vercel(`vercel.json`), Netlify·Cloudflare Pages(`public/_redirects`) |
 | `npm run build:pages` | `dist/` + `404.html`, 기준 경로 `/memorial-place/`(`VITE_BASE`로 변경) | GitHub Pages |
-| `npm run build:file` | `dist-file/index.html` 한 파일(해시 주소 방식) | 파일을 더블클릭해 열기 · ZIP 제출 |
+| `npm run build:file` | `dist-file/index.html` 한 파일(해시 주소 방식) | 파일을 더블클릭해 열기 |
+| `npm run package:offline` | `release/locipass.zip`(한 폴더 + 실행 방법 README) · `release/locipass.html`(HTML 한 파일, 사용설명서 그림 포함) | 공개 주소를 쓸 수 없을 때 파일 제출(신청서 11-C) |
 | `npm run build:artifact` | `dist-artifact/index.html` 한 파일(해시 주소 방식, 주소는 `scripts/site.json`) | Claude 사이트(현재 배포처) |
 
 `SITE_URL`을 주면 링크 미리보기(`og:url`·`og:image`)가 그 주소로 들어갑니다. 미리보기 그림은 `public/og.png`(발표자료 1장에서 생성)입니다.
@@ -48,6 +49,7 @@
 - `npm test` — 단위 테스트 28개(Vitest: 청크 분해 · 키워드 채점 · 복습 일정 · .ics 생성 · 장면 생성기)
 - `npm run e2e` — 브라우저 테스트 12개(Playwright: 데모 · 걷기 · 퀴즈 · 오답방 · 일정과 .ics · 설정 · 모바일 · /manual · 내 자료로 만들기)
 - `npm run e2e:artifact` — Claude 사이트 판을 배포본과 같은 배치로 띄워 같은 테스트 + Claude 내려받기 기능 대역 검사 5개
+- `npm run e2e:offline` — `release/`의 오프라인 판(ZIP을 풀어 파일로 연 판)으로 같은 테스트 + 오프라인 전용 3개(HTML 한 파일 판 · ZIP 안에서 바로 연 경우 포함)
 - `npm run typecheck` — TypeScript 검사
 
 ## 산출물 다시 만들기
@@ -59,6 +61,7 @@
 3. `npm run manual:pdf` — `docs/manual.md` → `public/manual/manual.pdf` + 웹용 그림
 4. `npm run video:record && npm run video:render` — `public/manual/demo.mp4`
 5. `npm run deck` — `public/manual/deck.pptx`·`deck.pdf`·`public/og.png`(넘침 검사·QR 판독 포함)
+6. `npm run package:offline` — 파일 제출용 `release/locipass.zip`·`locipass.html`(위 산출물을 담는다)
 
 배포 주소가 바뀌면 `scripts/site.json`을 고친 뒤 4·5번(영상 마지막 컷과 발표자료 10장의 QR)을 다시 만듭니다.
 
@@ -76,6 +79,7 @@ tests/      unit(Vitest) · e2e(Playwright)
 docs/       manual.md · deck.md · demo-script.md · deploy.md · run-log.md · submission-checklist.md · img/ · deploy/
 prompts/    AI 프롬프트 원본
 public/     favicon.svg · og.png · manual/(사용설명서 PDF · 발표자료 · 영상)
-scripts/    shots · manual-pdf · record-demo · render-video · build-deck · verify-deploy
+release/    파일 제출용 오프라인 판(locipass.zip · locipass.html)
+scripts/    shots · manual-pdf · record-demo · render-video · build-deck · verify-deploy · package-offline
 video/      녹화 무대(stage) · 자막(demo.srt)
 ```

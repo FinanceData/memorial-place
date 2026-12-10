@@ -10,8 +10,8 @@ export function watchConsole(page: Page): string[] {
   return errors;
 }
 
-/** 해시 라우팅 빌드(E2E_HASH=1)에서도 같은 테스트가 돌도록 경로를 바꾼다 */
-export const path = (p: string) => (process.env.E2E_HASH ? `/#${p}` : p);
+/** 해시 라우팅 빌드(E2E_HASH=1)와 파일로 연 오프라인 판(E2E_FILE_URL=file://…/index.html)에서도 같은 테스트가 돌도록 경로를 바꾼다 */
+export const path = (p: string) => (process.env.E2E_FILE_URL ? `${process.env.E2E_FILE_URL}#${p}` : process.env.E2E_HASH ? `/#${p}` : p);
 
 export async function openDemo(page: Page, id = 'demo-osi7', tab = 'cards') {
   await page.goto(path(`/set/${id}/${tab}`));

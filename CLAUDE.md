@@ -17,8 +17,8 @@
 ## 순서와 확인
 
 - 시간이 모자라면 URL → 사용설명서 → 영상 → 발표자료 순서로 지킨다.
-- 코드를 바꾼 뒤: `npm run typecheck && npm test && npm run e2e && npm run e2e:artifact`
+- 코드를 바꾼 뒤: `npm run typecheck && npm test && npm run e2e && npm run e2e:artifact`, 그다음 `npm run package:offline && npm run e2e:offline`(파일 제출용 판을 같은 코드로 맞춘다)
 - 배포한 뒤: `npm run verify:deploy -- <주소>` 결과와 시각을 `docs/deploy.md`에 남긴다. 배포 주소는 `scripts/site.json` 한 곳에서 바꾼다.
 - 단계를 마칠 때마다 `docs/run-log.md`에 시각 / 한 일 / 근거 명령 / 결과 / 남은 문제를 5줄 이내로 쓴다.
-- 산출물 재생성 순서: `npm run build` → `npm run shots` → `npm run manual:pdf` → `npm run video:record && npm run video:render` → `npm run deck`.
+- 산출물 재생성 순서: `npm run build` → `npm run shots` → `npm run manual:pdf` → `npm run video:record && npm run video:render` → `npm run deck` → `npm run package:offline`.
 - Claude 사이트(아티팩트) 판은 `npm run build:artifact`. 이 판에는 PPTX와 자막 파일(.vtt)을 올리지 않는다(PPTX는 발표자료 PDF로 대신, 자막은 영상에 구워져 있음).
