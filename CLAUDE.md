@@ -17,7 +17,7 @@
 ## 순서와 확인
 
 - 시간이 모자라면 URL → 사용설명서 → 영상 → 발표자료 순서로 지킨다.
-- 코드를 바꾼 뒤: `npm run typecheck && npm test && npm run e2e`
+- 코드를 바꾼 뒤: `npm run typecheck && npm test && npm run e2e && npm run e2e:artifact`
 - 배포한 뒤: `npm run verify:deploy -- <주소>` 결과와 시각을 `docs/deploy.md`에 남긴다. 배포 주소는 `scripts/site.json` 한 곳에서 바꾼다.
 - 단계를 마칠 때마다 `docs/run-log.md`에 시각 / 한 일 / 근거 명령 / 결과 / 남은 문제를 5줄 이내로 쓴다.
 - 산출물 재생성 순서: `npm run build` → `npm run shots` → `npm run manual:pdf` → `npm run video:record && npm run video:render` → `npm run deck`.

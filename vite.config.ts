@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { viteSingleFile } from 'vite-plugin-singlefile';
@@ -14,7 +15,8 @@ export default defineConfig(({ mode }) => {
   const router = single ? 'hash' : 'browser';
   const host = mode === 'artifact' ? 'artifact' : mode === 'file' ? 'file' : 'web';
   const base = mode === 'pages' ? process.env.VITE_BASE ?? '/memorial-place/' : single ? './' : '/';
-  const siteUrl = process.env.SITE_URL ?? '';
+  // 배포 주소: SITE_URL 환경 변수, 없으면 Claude 사이트 판은 scripts/site.json의 주소
+  const siteUrl = process.env.SITE_URL ?? (mode === 'artifact' ? (JSON.parse(readFileSync('scripts/site.json', 'utf8')) as { url: string }).url : '');
   return {
     base,
     plugins: [

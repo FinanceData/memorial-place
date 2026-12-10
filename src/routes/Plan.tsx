@@ -6,7 +6,8 @@ import { SetHeader } from '../components/SetHeader';
 import { ErrorState, Loading, Why } from '../components/ui';
 import { computeDueTimes, sortPlan } from '../lib/schedule';
 import { buildIcs, icsFileName } from '../lib/ics';
-import { saveFile } from '../lib/download';
+import { saveFile, saveNotice } from '../lib/download';
+import { useDownloadsAvailable } from '../lib/useDownloads';
 import { NOTIFY_LIMIT_TEXT, notifyPermission, requestNotify } from '../lib/notify';
 import { dDay, dDayLabel, formatKstDate, formatKstTime, isYmd, kstYmd, relativeFromNow } from '../lib/time';
 import { setStats } from '../lib/progress';
@@ -20,6 +21,7 @@ export default function Plan() {
   const settings = useAppStore((s) => s.settings);
   const updateSettings = useAppStore((s) => s.updateSettings);
   const showBanner = useAppStore((s) => s.showBanner);
+  const canSave = useDownloadsAvailable();
   const [dateInput, setDateInput] = useState<string | null>(null);
   const [perm, setPerm] = useState(notifyPermission());
 
@@ -49,7 +51,10 @@ export default function Plan() {
     const ics = buildIcs(latest, latest.plan, new Date());
     const r = await saveFile(icsFileName(latest.id, new Date()), ics, 'text/calendar;charset=utf-8');
     if (r === 'saved') showBanner({ kind: 'success', text: '캘린더 파일(.ics)을 내려받았어요. 휴대폰·구글 캘린더에서 열면 복습 시각마다 알림이 옵니다.' });
-    else if (r === 'unavailable') showBanner({ kind: 'error', text: '이 화면에서는 파일을 내려받을 수 없어요. 브라우저에서 사이트를 직접 열어 주세요.' });
+    else {
+      const notice = saveNotice(r, '캘린더 파일');
+      if (notice) showBanner(notice);
+    }
   };
 
   const turnOnNotify = async () => {
@@ -136,9 +141,14 @@ export default function Plan() {
           <div className="panel flex flex-col gap-3 p-5">
             <h2 className="m-0 text-[18px] font-extrabold">캘린더로 내보내기</h2>
             <p className="m-0 text-[14px] text-sub">.ics 파일을 휴대폰·구글·애플 캘린더에서 열면 회차마다 30분 일정과 10분 전 알림이 들어갑니다(시간대: 한국 표준시).</p>
-            <button className="btn btn-primary btn-lg" disabled={!plan.length} onClick={download} data-testid="ics-download">
+            <button className="btn btn-primary btn-lg" disabled={!plan.length || canSave === false} onClick={download} data-testid="ics-download">
               📅 캘린더(.ics) 내려받기
             </button>
+            {canSave === false && (
+              <p className="m-0 text-[14px] text-sub" data-testid="ics-off">
+                이 화면에서는 파일을 내려받을 수 없어요. 서비스 주소를 브라우저에서 직접 열면 .ics를 받을 수 있고, 위 일정과 앱 안 알림은 그대로 동작합니다.
+              </p>
+            )}
           </div>
           <div className="panel flex flex-col gap-3 p-5">
             <h2 className="m-0 text-[18px] font-extrabold">복습 알림</h2>

@@ -6,7 +6,8 @@ import { ConfirmModal, PageTitle } from '../components/ui';
 import { testConnection } from '../ai/provider';
 import { AiError, maskKey, userMessage } from '../ai/errors';
 import { claudeSample } from '../ai/claude';
-import { saveFile } from '../lib/download';
+import { saveFile, saveNotice } from '../lib/download';
+import { useDownloadsAvailable } from '../lib/useDownloads';
 import { NOTIFY_LIMIT_TEXT, notifyPermission, requestNotify } from '../lib/notify';
 import { kstStamp } from '../lib/ics';
 
@@ -20,6 +21,7 @@ export default function Settings() {
   const wipe = useAppStore((s) => s.wipe);
   const storage = useAppStore((s) => s.storage);
   const showBanner = useAppStore((s) => s.showBanner);
+  const canSave = useDownloadsAvailable();
   const navigate = useNavigate();
   const [keyInput, setKeyInput] = useState('');
   const [test, setTest] = useState<{ state: 'idle' | 'running' | 'ok' | 'fail'; text?: string; kind?: string }>({ state: 'idle' });
@@ -222,10 +224,13 @@ export default function Settings() {
         <div className="flex flex-wrap gap-2">
           <button
             className="btn"
+            disabled={canSave === false}
+            title={canSave === false ? '이 화면에서는 파일을 내려받을 수 없어요' : undefined}
             onClick={async () => {
               const json = await exportData();
               const r = await saveFile(`locipass-backup-${kstStamp(new Date()).slice(0, 8)}.json`, json, 'application/json');
-              if (r === 'unavailable') showBanner({ kind: 'error', text: '이 화면에서는 파일을 내려받을 수 없어요.' });
+              const notice = saveNotice(r, '백업 파일');
+              if (notice) showBanner(notice);
             }}
           >
             데이터 내보내기(JSON)

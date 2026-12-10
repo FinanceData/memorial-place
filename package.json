@@ -17,6 +17,7 @@
     "preview": "vite preview --port 4173 --strictPort",
     "test": "vitest run",
     "e2e": "playwright test --trace off",
+    "e2e:artifact": "npm run build:artifact && node scripts/e2e-artifact.mjs",
     "shots": "node scripts/shots.mjs",
     "manual:pdf": "bash scripts/manual-pdf.sh",
     "video:record": "node scripts/record-demo.mjs",

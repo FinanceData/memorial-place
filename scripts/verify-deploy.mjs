@@ -183,9 +183,13 @@ const ctx = (extra = {}) => browser.newContext({ locale: 'ko-KR', timezoneId: 'A
   const okStatus = hash || status === 200;
   check('6. /manual 직접 접근', okStatus && !!man, `${hash ? at('/manual', 'manual') : `${status ?? '응답 없음'}`}${man ? ', 본문·목차 표시' : ', 본문을 찾지 못함'}`);
   if (man) {
-    const buttons = await man.locator('[data-testid^="dl-"]').count();
+    await page.waitForTimeout(1500); // Claude 사이트는 내려받기 기능의 답을 받은 뒤 버튼을 감출 수 있다
+    const buttons = await man.locator('button[data-testid^="dl-"]').count();
+    const off = await man.locator('[data-testid="dl-off"]').count();
     const video = await man.locator('[data-testid="manual-video"]').count();
-    check('6-1. 내려받기 버튼·영상', buttons >= 3 && video === 1, `버튼 ${buttons}개, 영상 ${video}개`);
+    // 내려받기를 못 쓰는 화면에서는 버튼을 감추고 안내하도록 만들었다 → 실패가 아니라 참고
+    const state = video === 1 && buttons >= 3 ? true : video === 1 && off ? 'warn' : false;
+    check('6-1. 내려받기 버튼·영상', state, off ? `이 화면에서는 내려받기를 쓸 수 없어 버튼을 감춤(영상 ${video}개는 표시)` : `버튼 ${buttons}개, 영상 ${video}개`);
   }
   await page.waitForTimeout(800);
   const mine = appErrors(errs, page, man ?? app);

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { path } from './helpers';
 
 test('7. 일정: 시험일 → 5세션 → .ics에 VEVENT 5개 이상', async ({ page }) => {
+  test.skip(!!process.env.E2E_ARTIFACT, 'Claude 사이트 판은 Claude 내려받기 기능으로 저장한다 → artifact.spec.ts B에서 검사');
   await page.goto(path('/set/demo-history10/plan'));
   const exam = new Date(Date.now() + 60 * 24 * 3600 * 1000);
   const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul' }).format(exam);

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import manualMd from '../../docs/manual.md?raw';
 import { Markdown, parseMarkdown } from '../components/Markdown';
-import { saveBundledFile } from '../lib/download';
+import { saveBundledFile, saveNotice } from '../lib/download';
+import { useDownloadsAvailable } from '../lib/useDownloads';
 import { useAppStore } from '../store/useAppStore';
 
 const BASE = import.meta.env.BASE_URL;
@@ -43,14 +44,15 @@ export default function Manual() {
   const blocks = useMemo(() => parseMarkdown(manualMd), []);
   const toc = blocks.filter((b): b is Extract<typeof b, { t: 'h' }> => b.t === 'h' && b.level === 2);
   const avail = useAvailability();
+  const canSave = useDownloadsAvailable();
   const showBanner = useAppStore((s) => s.showBanner);
   const resolve = (src: string) => (/^(https?:|data:|\/)/.test(src) ? src : manualAsset(src.replace(/^\.?\/?/, '')));
   const videoReady = avail['demo.mp4'] !== false;
 
   const download = async (f: (typeof FILES)[number]) => {
     const r = await saveBundledFile(manualAsset(f.file), f.save);
-    if (r === 'unavailable') showBanner({ kind: 'warn', text: `${f.label}을(를) 내려받지 못했어요. 잠시 뒤 다시 누르거나, 아래 본문을 그대로 보세요.` });
-    if (r === 'declined') showBanner({ kind: 'info', text: '내려받기를 취소했어요.' });
+    const notice = saveNotice(r, f.label);
+    if (notice) showBanner(notice);
   };
 
   return (
@@ -76,6 +78,11 @@ export default function Manual() {
             시연 영상을 준비하고 있어요.
           </div>
         )}
+        {canSave === false ? (
+          <p className="m-0 p-4 text-[14px] text-sub" data-testid="dl-off">
+            이 화면에서는 파일을 내려받을 수 없어요. 영상과 아래 본문은 여기서 그대로 볼 수 있고, 파일은 서비스 주소를 브라우저에서 직접 열면 내려받을 수 있어요.
+          </p>
+        ) : (
         <div className="flex flex-wrap gap-2 p-4">
           {FILES.map((f) => {
             const off = avail[f.file] === false;
@@ -87,6 +94,7 @@ export default function Manual() {
             );
           })}
         </div>
+        )}
       </section>
 
       <nav className="panel mb-8 p-4" aria-label="목차">

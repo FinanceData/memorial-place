@@ -15,7 +15,7 @@
 
 | 제출물 | 어디에 | 다시 만드는 명령 |
 | --- | --- | --- |
-| 서비스 URL | 위 주소 · 배포 기록 [docs/deploy.md](docs/deploy.md) | `SITE_URL=<주소> npm run build:artifact` |
+| 서비스 URL | 위 주소 · 배포 기록 [docs/deploy.md](docs/deploy.md) | `npm run build:artifact` |
 | 사용설명서 | 앱의 '사용설명서' 화면 · `public/manual/manual.pdf`(A4 12쪽) · 원본 `docs/manual.md` | `npm run manual:pdf` |
 | 시연 영상 | `public/manual/demo.mp4`(2분 40초, 1080p, 자막 포함) · 대본 `docs/demo-script.md` | `npm run video:record && npm run video:render` |
 | 발표자료 | `public/manual/deck.pptx`(10장, 발표 노트 포함) · `deck.pdf`(10쪽) · 문안 `docs/deck.md` | `npm run deck` |
@@ -36,7 +36,7 @@
 | `npm run build` | `dist/` — 일반 정적 사이트(주소 경로 방식) | Vercel(`vercel.json`), Netlify·Cloudflare Pages(`public/_redirects`) |
 | `npm run build:pages` | `dist/` + `404.html`, 기준 경로 `/memorial-place/`(`VITE_BASE`로 변경) | GitHub Pages |
 | `npm run build:file` | `dist-file/index.html` 한 파일(해시 주소 방식) | 파일을 더블클릭해 열기 · ZIP 제출 |
-| `SITE_URL=<주소> npm run build:artifact` | `dist-artifact/index.html` 한 파일(해시 주소 방식) | Claude 사이트(현재 배포처) |
+| `npm run build:artifact` | `dist-artifact/index.html` 한 파일(해시 주소 방식, 주소는 `scripts/site.json`) | Claude 사이트(현재 배포처) |
 
 `SITE_URL`을 주면 링크 미리보기(`og:url`·`og:image`)가 그 주소로 들어갑니다. 미리보기 그림은 `public/og.png`(발표자료 1장에서 생성)입니다.
 
@@ -47,6 +47,7 @@
 
 - `npm test` — 단위 테스트 28개(Vitest: 청크 분해 · 키워드 채점 · 복습 일정 · .ics 생성 · 장면 생성기)
 - `npm run e2e` — 브라우저 테스트 12개(Playwright: 데모 · 걷기 · 퀴즈 · 오답방 · 일정과 .ics · 설정 · 모바일 · /manual · 내 자료로 만들기)
+- `npm run e2e:artifact` — Claude 사이트 판을 배포본과 같은 배치로 띄워 같은 테스트 + Claude 내려받기 기능 대역 검사 5개
 - `npm run typecheck` — TypeScript 검사
 
 ## 산출물 다시 만들기

@@ -17,10 +17,10 @@ Phase마다 5줄: 시각 / 한 일 / 근거 명령 / 결과 / 남은 문제. 시
 - **남은 문제**: Lighthouse 점수(선택 항목)는 재지 않음
 
 ## Phase 3 — 퍼블릭 URL 배포
-- **시각**: 13:40 최초 배포 → 15:07 최종 배포(파일 19개)
+- **시각**: 13:40 최초 배포 → 15:21 최종 배포(파일 19개)
 - **한 일**: Vercel(토큰 없음) → GitHub Pages(비공개 저장소, Pages API 403) → Cloudflare(토큰 없음)가 막혀 Claude 사이트로 배포. 사용설명서·영상·발표자료 PDF를 같은 주소에 재배포, 검사 스크립트 작성
-- **근거 명령**: `SITE_URL=… npm run build:artifact` · `npm run verify:deploy -- --local` · `npm run verify:deploy`
-- **결과**: 일반 배포판 11/11 ✅, Claude 사이트 화면 확인 콘솔 에러 0(자막 파일 제외 후), 실주소 HTTP 200 → `docs/deploy.md`
+- **근거 명령**: `npm run build:artifact` · `npm run e2e:artifact` · `npm run verify:deploy -- --local` · `npm run verify:deploy`
+- **결과**: 일반 배포판 11/11 ✅, Claude 사이트 판 16 통과·1 건너뜀(내려받기 대역 검사 포함), 화면 확인 콘솔 에러 0, 실주소 HTTP 200 → `docs/deploy.md`
 - **남은 문제**: 공개 전환은 소유자만 가능 → 사용자가 공개 후 시크릿 창 확인(실주소 브라우저 검사는 작업 환경 네트워크 정책으로 못 함)
 
 ## Phase 4 — 사용설명서
