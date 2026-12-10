@@ -240,6 +240,9 @@ h3 {
 .md h3 { font-size: 18px; margin: 24px 0 8px; }
 .md p { margin: 10px 0; }
 .md ul, .md ol { padding-left: 1.4em; margin: 10px 0; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md a { color: rgb(var(--pen)); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
 .md li { margin: 4px 0; }
 .md table { border-collapse: collapse; width: 100%; font-size: 15px; }
 .md th, .md td { border: 1px solid rgb(var(--line)); padding: 8px 10px; text-align: left; vertical-align: top; }

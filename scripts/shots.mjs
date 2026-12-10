@@ -9,7 +9,11 @@ const EXAM = process.env.EXAM_DATE ?? '2027-03-07';
 mkdirSync(OUT, { recursive: true });
 
 const srv = await startStatic([{ prefix: '/', dir: 'dist' }]);
-const browser = await chromium.launch();
+// 날짜 입력칸을 '2027. 03. 07.' 한국어 형식으로 그리려면 브라우저 프로세스의 언어 환경이 한국어여야 한다
+const browser = await chromium.launch({
+  args: ['--lang=ko-KR'],
+  env: { ...process.env, LANG: 'ko_KR.UTF-8', LANGUAGE: 'ko', LC_ALL: 'ko_KR.UTF-8' },
+});
 const ctxOpts = { locale: 'ko-KR', timezoneId: 'Asia/Seoul', deviceScaleFactor: 2, colorScheme: 'light' };
 const desk = await browser.newContext({ ...ctxOpts, viewport: { width: 1440, height: 900 } });
 const page = await desk.newPage();
@@ -46,6 +50,7 @@ await shot('01-home');
 await go('/new');
 await byTest('sample').click();
 await page.locator('#new-exam-date').fill(EXAM);
+await page.locator('#new-exam-date').blur();
 await shot('02-new-source');
 
 // 03 청크 확인
@@ -113,6 +118,7 @@ await shot('10-wrong-room');
 // 11 일정·.ics
 await go('/set/demo-osi7/plan');
 await byTest('exam-date').fill(EXAM);
+await byTest('exam-date').blur();
 await page.waitForTimeout(500);
 await shot('11-plan');
 
