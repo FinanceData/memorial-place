@@ -1,14 +1,18 @@
-// 사용설명서용 스크린샷 13장 → docs/img/ (데스크톱 1440×900, 모바일 390×844, 2배 해상도)
+// 사용설명서용 스크린샷 13장(01~13) + 발표자료용 4장(14~17) → docs/img/ (데스크톱 1440×900, 모바일 390×844, 2배 해상도)
 // 사용: npm run build && node scripts/shots.mjs   (또는 npm run shots)
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
+import { icsEvents, kstToday } from './lib/ics-events.mjs';
 import { startStatic } from './lib/static-server.mjs';
 
 const OUT = 'docs/img';
 const EXAM = process.env.EXAM_DATE ?? '2027-03-07';
 mkdirSync(OUT, { recursive: true });
 
-const srv = await startStatic([{ prefix: '/', dir: 'dist' }]);
+const srv = await startStatic([
+  { prefix: '/', dir: 'dist' },
+  { prefix: '/_stage/', dir: 'video/stage' },
+]);
 // 날짜 입력칸을 '2027. 03. 07.' 한국어 형식으로 그리려면 브라우저 프로세스의 언어 환경이 한국어여야 한다
 const browser = await chromium.launch({
   args: ['--lang=ko-KR'],
@@ -121,6 +125,9 @@ await byTest('exam-date').fill(EXAM);
 await byTest('exam-date').blur();
 await page.waitForTimeout(500);
 await shot('11-plan');
+const icsDownload = page.waitForEvent('download');
+await byTest('ics-download').click();
+const icsText = readFileSync(await (await icsDownload).path(), 'utf8');
 
 // 12 설정(키 입력 칸은 비운 채로)
 await go('/settings');
@@ -138,6 +145,47 @@ await mp.getByTestId('walk-reveal').click();
 await mp.waitForTimeout(600);
 await mp.screenshot({ path: `${OUT}/13-mobile-walk.png` });
 console.log('saved 13-mobile-walk');
+
+// ── 발표자료용 ─────────────────────────────────────────────────────────────
+// 14~16 모바일 3분할(같은 OSI 데모): 걷기 → 콕 집어 퀴즈(정답) → 오답방
+const m2 = await browser.newContext({ ...ctxOpts, viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+const q = await m2.newPage();
+await q.goto(srv.url + '/set/demo-osi7/walk');
+for (let i = 0; i < 2; i++) {
+  await q.getByTestId('walk-reveal').click();
+  await q.getByTestId('walk-correct').click();
+}
+await q.getByTestId('walk-reveal').click();
+await q.waitForTimeout(600);
+await q.screenshot({ path: `${OUT}/14-mobile-walk-osi.png` });
+console.log('saved 14-mobile-walk-osi');
+await q.goto(srv.url + '/set/demo-osi7/quiz?s=6');
+await q.getByTestId('quiz-input').fill('형식 변환 아니면 압축');
+await q.getByTestId('quiz-submit').click();
+await q.getByTestId('quiz-result').scrollIntoViewIfNeeded();
+await q.waitForTimeout(600);
+await q.screenshot({ path: `${OUT}/15-mobile-quiz.png` });
+console.log('saved 15-mobile-quiz');
+await q.goto(srv.url + '/set/demo-osi7/quiz?s=5');
+await q.getByTestId('quiz-input').fill('모르겠어요');
+await q.getByTestId('quiz-submit').click();
+await q.goto(srv.url + '/set/demo-osi7/wrong');
+await q.getByTestId('wrong-item').first().waitFor();
+await q.waitForTimeout(600);
+await q.screenshot({ path: `${OUT}/16-mobile-wrong.png` });
+console.log('saved 16-mobile-wrong');
+
+// 17 캘린더: 11번에서 내려받은 .ics를 녹화 무대의 월간 달력으로 그린 예시 화면
+const cal = await desk.newPage();
+await cal.setViewportSize({ width: 1280, height: 720 });
+await cal.goto(srv.url + '/_stage/index.html');
+await cal.evaluate(([events, today]) => {
+  stage.calendar(events, today);
+  stage.show('calendar');
+}, [icsEvents(icsText), kstToday()]);
+await cal.waitForTimeout(4500);
+await cal.locator('#screen').screenshot({ path: `${OUT}/17-calendar.png` });
+console.log('saved 17-calendar');
 
 await browser.close();
 await srv.close();

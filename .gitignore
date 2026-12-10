@@ -11,3 +11,4 @@ video/raw
 video/tmp
 .DS_Store
 .vercel
+.cache

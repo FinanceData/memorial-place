@@ -122,7 +122,7 @@ html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; backgrou
 .month .day { height: 64px; border-radius: 8px; background: #FBF8F0; padding: 3px 5px; font-size: 12px; color: var(--sub); overflow: hidden; }
 .month .day.blank { background: transparent; }
 .month .day.today { outline: 2px solid var(--pen); }
-.month .day .ev { margin-top: 2px; border-radius: 5px; padding: 1px 4px; font-size: 11px; line-height: 1.35; color: #fff; background: var(--pen);
+.month .day .ev { margin-top: 2px; border-radius: 5px; padding: 1px 3px; font-size: 10.5px; line-height: 1.4; letter-spacing: -.2px; color: #fff; background: var(--pen);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: scale(.7); }
 .month .day .ev.wrong { background: var(--hot); }
 .month .day .ev.exam { background: var(--ink); }
@@ -259,16 +259,20 @@ window.stage = {
     document.body.appendChild(r);
     setTimeout(() => r.remove(), 700);
   },
-  /** events: [{ start: 'YYYYMMDDTHHMMSS'(KST), title, kind: 'main'|'wrong'|'exam' }] */
+  /** events: [{ start: 'YYYYMMDDTHHMMSS'(KST), title, kind: 'main'|'wrong' }] — 날마다 기본 회차는 하나씩, 오답 복습은 한 칸으로 묶어 그린다 */
   calendar(events, todayKey) {
     const byDay = {};
-    for (const e of events) (byDay[e.start.slice(0, 8)] ??= []).push(e);
-    const keys = Object.keys(byDay).sort();
-    const first = keys[0];
+    for (const e of [...events].sort((a, b) => a.start.localeCompare(b.start))) (byDay[e.start.slice(0, 8)] ??= []).push(e);
+    const first = Object.keys(byDay).sort()[0];
     const months = [];
     let y = Number(first.slice(0, 4)), m = Number(first.slice(4, 6));
     for (let k = 0; k < 2; k++) { months.push([y, m]); m++; if (m > 12) { m = 1; y++; } }
     let delay = 0.2;
+    const chip = (cls, text) => {
+      const html = `<div class="ev ${cls}" style="animation-delay:${delay.toFixed(2)}s">${text}</div>`;
+      delay += 0.35;
+      return html;
+    };
     $('#calendar .months').innerHTML = months.map(([yy, mm]) => {
       const startDow = new Date(Date.UTC(yy, mm - 1, 1)).getUTCDay();
       const days = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
@@ -276,13 +280,10 @@ window.stage = {
       for (let i = 0; i < startDow; i++) cells += '<div class="day blank"></div>';
       for (let d = 1; d <= days; d++) {
         const key = `${yy}${pad(mm)}${pad(d)}`;
-        const evs = (byDay[key] ?? []).map((e) => {
-          const t = `${e.start.slice(9, 11)}:${e.start.slice(11, 13)}`;
-          const html = `<div class="ev ${e.kind}" style="animation-delay:${delay.toFixed(2)}s">${t} ${e.title}</div>`;
-          delay += 0.35;
-          return html;
-        }).join('');
-        cells += `<div class="day${key === todayKey ? ' today' : ''}">${d}${evs}</div>`;
+        const evs = byDay[key] ?? [];
+        const mains = evs.filter((e) => e.kind !== 'wrong').map((e) => chip('main', `${e.title} ${e.start.slice(9, 11)}:${e.start.slice(11, 13)}`)).join('');
+        const wrong = evs.filter((e) => e.kind === 'wrong').length;
+        cells += `<div class="day${key === todayKey ? ' today' : ''}">${d}${mains}${wrong ? chip('wrong', `오답 복습${wrong > 1 ? ` ×${wrong}` : ''}`) : ''}</div>`;
       }
       return `<div class="month"><h3>${yy}년 ${mm}월</h3><div class="grid">${cells}</div></div>`;
     }).join('');
