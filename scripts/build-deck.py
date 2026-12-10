@@ -978,6 +978,24 @@ def verify_pdf(pdf: Path):
         print("(zbarimg가 없어 QR 판독은 건너뜀: apt-get install zbar-tools)")
 
 
+def og_image(pdf: Path):
+    """링크 미리보기 그림(public/og.png, 1200×630): 1장에서 주소·쪽 표시줄을 뺀 부분을 쓴다."""
+    if not shutil.which("pdftoppm"):
+        print("(pdftoppm이 없어 og.png는 건너뜀)")
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(["pdftoppm", "-f", "1", "-l", "1", "-png", "-scale-to-x", "1200", "-scale-to-y", "-1",
+                        str(pdf), f"{tmp}/p"], check=True)
+        slide = Image.open(next(Path(tmp).glob("p*.png"))).convert("RGB")
+    w, h = slide.size
+    body = slide.crop((0, round(h * 0.035), w, round(h * 0.885)))
+    og = Image.new("RGB", (1200, 630), slide.getpixel((4, 4)))
+    og.paste(body, (0, (630 - body.height) // 2))
+    out = ROOT / "public" / "og.png"
+    og.save(out, optimize=True)
+    print(f"{out.relative_to(ROOT)}: 1200×630, {out.stat().st_size / 1e3:.0f}KB")
+
+
 def main():
     texts = parse_deck(DECK_MD.read_text(encoding="utf-8"))
     if sorted(texts) != list(range(1, 11)):
@@ -1000,7 +1018,9 @@ def main():
     print(f"{OUT.relative_to(ROOT)}: {len(D.prs.slides)}장, 글상자·표 칸 {len(CHECKED)}개 넘침 검사 통과, "
           f"{OUT.stat().st_size / 1e6:.1f}MB")
     if "--no-pdf" not in sys.argv:
-        verify_pdf(to_pdf(OUT))
+        pdf = to_pdf(OUT)
+        verify_pdf(pdf)
+        og_image(pdf)
 
 
 if __name__ == "__main__":

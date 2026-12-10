@@ -21,8 +21,16 @@ export default defineConfig(({ mode }) => {
       react(),
       ...(single ? [viteSingleFile({ removeViteModuleLoader: true })] : []),
       {
+        // 링크 미리보기(og:*) 주소. SITE_URL이 없으면 og:url을 빼고 og:image는 상대 경로로 둔다.
+        // Claude 아티팩트는 미리보기를 claude.ai가 만들므로 og:image를 넣지 않는다.
         name: 'locipass-site-url',
-        transformIndexHtml: (html: string) => html.replaceAll('__SITE_URL__', siteUrl),
+        transformIndexHtml: (html: string) => {
+          const site = siteUrl && host !== 'artifact' ? siteUrl.replace(/\/?$/, '/') : siteUrl;
+          let out = html.replace('__SITE_URL__og.png', site && host !== 'artifact' ? `${site}og.png` : `${base}og.png`);
+          if (host === 'artifact') out = out.replace(/\n\s*<meta property="og:image"[^>]*>/, '');
+          if (!site) out = out.replace(/\n\s*<meta property="og:url"[^>]*>/, '');
+          return out.replaceAll('__SITE_URL__', site);
+        },
       },
     ],
     define: {

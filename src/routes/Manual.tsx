@@ -8,11 +8,17 @@ import { useAppStore } from '../store/useAppStore';
 const BASE = import.meta.env.BASE_URL;
 export const manualAsset = (name: string) => `${BASE}manual/${name}`;
 
-const FILES = [
-  { key: 'pdf', file: 'manual.pdf', label: '사용설명서 PDF', icon: '📄', save: 'locipass-manual.pdf' },
-  { key: 'pptx', file: 'deck.pptx', label: '발표자료 PPTX', icon: '📊', save: 'locipass-deck.pptx' },
-  { key: 'mp4', file: 'demo.mp4', label: '시연 영상 MP4', icon: '🎬', save: 'locipass-demo.mp4' },
+const ALL_FILES = [
+  { key: 'pdf', file: 'manual.pdf', label: '사용설명서 PDF', icon: '📄', save: 'locipass-manual.pdf', web: false },
+  { key: 'deck', file: 'deck.pdf', label: '발표자료 PDF', icon: '📑', save: 'locipass-deck.pdf', web: false },
+  { key: 'pptx', file: 'deck.pptx', label: '발표자료 PPTX', icon: '📊', save: 'locipass-deck.pptx', web: true },
+  { key: 'mp4', file: 'demo.mp4', label: '시연 영상 MP4', icon: '🎬', save: 'locipass-demo.mp4', web: false },
 ] as const;
+
+/** Claude 아티팩트 배포본에는 PPTX를 싣지 않는다(같은 내용의 발표자료 PDF로 대신한다). */
+const FILES = ALL_FILES.filter((f) => __HOST__ !== 'artifact' || !f.web);
+/** 자막 파일(.vtt)도 Claude 아티팩트에서는 내보내지 않는다(415). 자막은 영상 화면에 이미 들어 있다. */
+const HAS_VTT = __HOST__ !== 'artifact';
 
 type Avail = Record<string, boolean | undefined>;
 
@@ -21,7 +27,7 @@ function useAvailability(): Avail {
   const [avail, setAvail] = useState<Avail>({});
   useEffect(() => {
     let live = true;
-    for (const f of [...FILES.map((x) => x.file), 'demo.vtt', 'poster.jpg']) {
+    for (const f of [...FILES.map((x) => x.file), ...(HAS_VTT ? ['demo.vtt'] : []), 'poster.jpg']) {
       fetch(manualAsset(f), { method: 'HEAD' })
         .then((r) => live && setAvail((a) => ({ ...a, [f]: r.ok && !(r.headers.get('content-type') ?? '').includes('text/html') })))
         .catch(() => live && setAvail((a) => ({ ...a, [f]: location.protocol === 'file:' })));
@@ -63,7 +69,7 @@ export default function Manual() {
             data-testid="manual-video"
           >
             <source src={manualAsset('demo.mp4')} type="video/mp4" />
-            {avail['demo.vtt'] !== false && <track kind="subtitles" src={manualAsset('demo.vtt')} srcLang="ko" label="한국어(영상에 자막이 이미 들어 있음)" />}
+            {HAS_VTT && avail['demo.vtt'] !== false && <track kind="subtitles" src={manualAsset('demo.vtt')} srcLang="ko" label="한국어(영상에 자막이 이미 들어 있음)" />}
           </video>
         ) : (
           <div className="grid aspect-video place-items-center bg-ink/5 text-sub" data-testid="manual-video">

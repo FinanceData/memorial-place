@@ -12,3 +12,4 @@ video/tmp
 .DS_Store
 .vercel
 .cache
+__pycache__/
