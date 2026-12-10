@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>로키패스 — 기억의 궁전 자격증 암기 트레이너</title>
+    <meta name="claude:search" content="로키패스 LociPass 기억의 궁전 장소법 자격증 암기 트레이너 — 요약을 붙여넣으면 지점별 장면 카드, 머릿속 걷기, 콕 집어 퀴즈, 오답방, 시험일 역산 복습 일정(.ics)" />
+    <meta name="description" content="요약을 붙여넣으면 10~20개 암기 청크로 나누고, 익숙한 공간의 지점마다 과장된 장면을 붙여 걷기·퀴즈로 인출을 훈련시키는 자격증 암기 트레이너. 로그인·서버 없이 브라우저에서 동작합니다." />
+    <meta name="theme-color" content="#fffcf5" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="로키패스 — 시험 전날, 목록이 사라지지 않게" />
+    <meta property="og:description" content="기억의 궁전(장소법)으로 자격증 목록을 외우는 트레이너. 데모 3종은 키 없이 바로 체험." />
+    <meta property="og:url" content="__SITE_URL__" />
+    <meta property="og:image" content="__SITE_URL__og.png" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <style>
+      html { background: #fffcf5; color: #16181d; font-family: "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; }
+      @media (prefers-color-scheme: dark) { html { background: #121318; color: #f0eee8; } }
+      .boot { max-width: 1100px; margin: 0 auto; padding: 32px 20px; }
+      .boot h1 { font-size: 28px; margin: 0 0 8px; }
+      .boot p { margin: 0 0 20px; opacity: .7; }
+      .boot-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+      .boot-cards div { height: 150px; border-radius: 18px; background: rgba(127,127,127,.12); }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="boot" aria-busy="true">
+        <h1>로키패스</h1>
+        <p>시험 전날, 목록이 사라지지 않게 — 불러오는 중…</p>
+        <div class="boot-cards"><div></div><div></div><div></div></div>
+      </div>
+    </div>
+    <noscript>로키패스는 자바스크립트가 필요합니다. 브라우저 설정에서 자바스크립트를 켜 주세요.</noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

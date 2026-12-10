@@ -1,0 +1,110 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import manualMd from '../../docs/manual.md?raw';
+import { Markdown, parseMarkdown } from '../components/Markdown';
+import { saveBundledFile } from '../lib/download';
+import { useAppStore } from '../store/useAppStore';
+
+const BASE = import.meta.env.BASE_URL;
+export const manualAsset = (name: string) => `${BASE}manual/${name}`;
+
+const FILES = [
+  { key: 'pdf', file: 'manual.pdf', label: '사용설명서 PDF', icon: '📄', save: 'locipass-manual.pdf' },
+  { key: 'pptx', file: 'deck.pptx', label: '발표자료 PPTX', icon: '📊', save: 'locipass-deck.pptx' },
+  { key: 'mp4', file: 'demo.mp4', label: '시연 영상 MP4', icon: '🎬', save: 'locipass-demo.mp4' },
+] as const;
+
+type Avail = Record<string, boolean | undefined>;
+
+/** 배포본에 파일이 있는지 HEAD로 확인(확인할 수 없으면 있다고 본다) */
+function useAvailability(): Avail {
+  const [avail, setAvail] = useState<Avail>({});
+  useEffect(() => {
+    let live = true;
+    for (const f of [...FILES.map((x) => x.file), 'demo.vtt', 'poster.jpg']) {
+      fetch(manualAsset(f), { method: 'HEAD' })
+        .then((r) => live && setAvail((a) => ({ ...a, [f]: r.ok && !(r.headers.get('content-type') ?? '').includes('text/html') })))
+        .catch(() => live && setAvail((a) => ({ ...a, [f]: location.protocol === 'file:' })));
+    }
+    return () => {
+      live = false;
+    };
+  }, []);
+  return avail;
+}
+
+export default function Manual() {
+  const blocks = useMemo(() => parseMarkdown(manualMd), []);
+  const toc = blocks.filter((b): b is Extract<typeof b, { t: 'h' }> => b.t === 'h' && b.level === 2);
+  const avail = useAvailability();
+  const showBanner = useAppStore((s) => s.showBanner);
+  const resolve = (src: string) => (/^(https?:|data:|\/)/.test(src) ? src : manualAsset(src.replace(/^\.?\/?/, '')));
+  const videoReady = avail['demo.mp4'] !== false;
+
+  const download = async (f: (typeof FILES)[number]) => {
+    const r = await saveBundledFile(manualAsset(f.file), f.save);
+    if (r === 'unavailable') showBanner({ kind: 'warn', text: `${f.label}을(를) 내려받지 못했어요. 잠시 뒤 다시 누르거나, 아래 본문을 그대로 보세요.` });
+    if (r === 'declined') showBanner({ kind: 'info', text: '내려받기를 취소했어요.' });
+  };
+
+  return (
+    <div className="mx-auto max-w-[860px]">
+      <p className="m-0 mb-1 text-[14px] font-semibold text-pen">로키패스 · 5분 사용법</p>
+      <h1 className="m-0 mb-4 text-[30px] font-extrabold leading-tight">사용설명서</h1>
+
+      <section className="panel mb-6 overflow-hidden" aria-label="시연 영상과 내려받기">
+        {videoReady ? (
+          <video
+            className="block aspect-video w-full bg-black"
+            controls
+            preload="metadata"
+            playsInline
+            poster={avail['poster.jpg'] ? manualAsset('poster.jpg') : undefined}
+            data-testid="manual-video"
+          >
+            <source src={manualAsset('demo.mp4')} type="video/mp4" />
+            {avail['demo.vtt'] !== false && <track kind="subtitles" src={manualAsset('demo.vtt')} srcLang="ko" label="한국어" default />}
+          </video>
+        ) : (
+          <div className="grid aspect-video place-items-center bg-ink/5 text-sub" data-testid="manual-video">
+            시연 영상을 준비하고 있어요.
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2 p-4">
+          {FILES.map((f) => {
+            const off = avail[f.file] === false;
+            return (
+              <button key={f.key} type="button" className="btn flex-1 whitespace-nowrap" disabled={off} onClick={() => void download(f)} data-testid={`dl-${f.key}`} aria-label={`${f.label} 내려받기`}>
+                {f.icon} {f.label}
+                {off ? ' (준비 중)' : ''}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <nav className="panel mb-8 p-4" aria-label="목차">
+        <p className="m-0 mb-2 font-bold">목차</p>
+        <ol className="m-0 grid gap-1 pl-5 sm:grid-cols-2" data-testid="manual-toc">
+          {toc.map((h) => (
+            <li key={h.id}>
+              <button type="button" className="text-left text-pen underline-offset-2 hover:underline" onClick={() => document.getElementById(h.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+                {h.text.replace(/^\d+\.\s*/, '')}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </nav>
+
+      <article data-testid="manual-body">
+        <Markdown blocks={blocks.filter((b) => !(b.t === 'h' && b.level === 1))} resolve={resolve} />
+      </article>
+
+      <div className="mt-10 flex flex-wrap gap-2">
+        <Link to="/" className="btn btn-primary no-underline">
+          데모로 바로 해 보기 →
+        </Link>
+      </div>
+    </div>
+  );
+}

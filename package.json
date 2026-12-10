@@ -1,0 +1,48 @@
+{
+  "name": "locipass",
+  "private": true,
+  "version": "1.0.0",
+  "description": "로키패스(LociPass) — 기억의 궁전 자격증 암기 트레이너. 정적 웹앱(서버·로그인·API 키 없이 동작).",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "build:file": "tsc --noEmit && vite build --mode file",
+    "build:artifact": "tsc --noEmit && vite build --mode artifact",
+    "build:pages": "tsc --noEmit && vite build --mode pages && cp dist/index.html dist/404.html",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "vitest run",
+    "e2e": "playwright test --trace off",
+    "shots": "node scripts/shots.mjs",
+    "manual:pdf": "bash scripts/manual-pdf.sh",
+    "video:record": "node scripts/record-demo.mjs",
+    "video:render": "bash scripts/render-video.sh",
+    "deck": "python3 scripts/build-deck.py",
+    "verify:deploy": "node scripts/verify-deploy.mjs"
+  },
+  "dependencies": {
+    "idb-keyval": "^6.3.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.30.6",
+    "zustand": "^4.5.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.7",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.34",
+    "tailwindcss": "3.4.17",
+    "typescript": "^5.9.3",
+    "vite": "^6.4.6",
+    "vite-plugin-singlefile": "^2.3.4",
+    "vitest": "^3.2.7"
+  }
+}

@@ -1,0 +1,13 @@
+node_modules
+dist
+dist-file
+dist-artifact
+.env
+.env.local
+*.log
+test-results
+playwright-report
+video/raw
+video/tmp
+.DS_Store
+.vercel

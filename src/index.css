@@ -1,0 +1,249 @@
+/*
+  VOICE   차분한 공부 노트 — 짧은 문장, 다음 행동 하나.
+  IDEA    형광펜으로 칠한 자격증 요약 노트 + 방마다 붙인 장면 카드.
+  PICTURE 지점 아이콘·소재·번호가 그려진 SVG 장면 카드(코드로 그림).
+  COLOUR  종이 흰색 바탕, 잉크 검정, 볼펜 파랑(행동), 형광 노랑(강조), 체리 핑크(오답).
+  TYPE    시스템 한글 고딕(애플 SD 고딕 Neo·맑은 고딕·Noto Sans KR), 굵기 대비로 위계.
+*/
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light dark;
+  --paper: 255 252 245;
+  --card: 255 255 255;
+  --ink: 22 24 29;
+  --sub: 92 98 112;
+  --line: 231 225 211;
+  --pen: 41 70 255;
+  --penink: 255 255 255;
+  --hl: 255 226 77;
+  --hot: 214 40 92;
+  --ok: 14 124 112;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --paper: 18 19 24;
+    --card: 28 30 37;
+    --ink: 240 238 232;
+    --sub: 165 170 184;
+    --line: 50 53 64;
+    --pen: 142 160 255;
+    --penink: 12 14 20;
+    --hot: 255 107 145;
+    --ok: 79 209 190;
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: 18 19 24;
+  --card: 28 30 37;
+  --ink: 240 238 232;
+  --sub: 165 170 184;
+  --line: 50 53 64;
+  --pen: 142 160 255;
+  --penink: 12 14 20;
+  --hot: 255 107 145;
+  --ok: 79 209 190;
+}
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: 72px;
+}
+body {
+  margin: 0;
+  background: rgb(var(--paper));
+  color: rgb(var(--ink));
+  font-size: 16px;
+  line-height: 1.6;
+  overflow-x: clip;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-line bg-card px-4 py-2 text-[15px] font-semibold text-ink transition-colors hover:border-ink/40 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-pen/40 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-transparent bg-pen text-[rgb(var(--penink))] hover:border-transparent hover:brightness-110;
+  }
+  .btn-ok {
+    @apply border-transparent bg-ok text-white hover:brightness-110;
+  }
+  .btn-hot {
+    @apply border-transparent bg-hot text-white hover:brightness-110;
+  }
+  .btn-ghost {
+    @apply border-transparent bg-transparent hover:bg-ink/5;
+  }
+  .btn-lg {
+    @apply min-h-[52px] px-5 text-base;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-line bg-card px-2.5 py-0.5 text-[13px] font-medium text-sub;
+  }
+  .panel {
+    @apply rounded-2xl border border-line bg-card shadow-card;
+  }
+  .field {
+    @apply block w-full rounded-xl border border-line bg-card px-3 py-2.5 text-base text-ink placeholder:text-sub/70 focus:border-pen focus:outline-none focus:ring-4 focus:ring-pen/25;
+  }
+  .label {
+    @apply mb-1 block text-sm font-semibold text-ink;
+  }
+  .hl {
+    background: linear-gradient(transparent 58%, rgb(var(--hl) / 0.85) 58%);
+    padding: 0 0.1em;
+    color: inherit;
+  }
+  .kbd {
+    @apply rounded border border-line bg-paper px-1.5 py-0.5 font-mono text-[12px] text-sub;
+  }
+}
+
+/* 카드 뒤집기 */
+.flip {
+  perspective: 1200px;
+}
+.flip-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+  min-height: 100%;
+}
+.flip.is-flipped .flip-inner {
+  transform: rotateY(180deg);
+}
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+
+/* 부채처럼 펼치기 */
+@keyframes fan-in {
+  from {
+    opacity: 0;
+    transform: translateY(40px) rotate(var(--fan-rot, -8deg)) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.fan {
+  animation: fan-in 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 0.35s ease-out both;
+}
+@keyframes pop {
+  0% {
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.pop {
+  animation: pop 0.3s ease-out both;
+}
+
+.reduce-motion *,
+.reduce-motion *::before,
+.reduce-motion *::after {
+  animation: none !important;
+  transition: none !important;
+}
+.reduce-motion .flip.is-flipped .flip-inner {
+  transform: none;
+}
+.reduce-motion .flip.is-flipped .flip-front {
+  visibility: hidden;
+}
+.reduce-motion .flip-back {
+  transform: none;
+  visibility: hidden;
+}
+.reduce-motion .flip.is-flipped .flip-back {
+  visibility: visible;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .flip.is-flipped .flip-inner {
+    transform: none;
+  }
+  .flip.is-flipped .flip-front {
+    visibility: hidden;
+  }
+  .flip-back {
+    transform: none;
+    visibility: hidden;
+  }
+  .flip.is-flipped .flip-back {
+    visibility: visible;
+  }
+}
+
+.scroll-x {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* 사용설명서(마크다운) 본문 */
+.md { line-height: 1.75; font-size: 16px; }
+.md h1, .md h2, .md h3, .md h4 { font-weight: 800; line-height: 1.35; }
+.md h1 { font-size: 28px; margin: 0 0 12px; }
+.md h2 { font-size: 22px; margin: 40px 0 12px; padding-top: 12px; border-top: 1px solid rgb(var(--line)); }
+.md h3 { font-size: 18px; margin: 24px 0 8px; }
+.md p { margin: 10px 0; }
+.md ul, .md ol { padding-left: 1.4em; margin: 10px 0; }
+.md li { margin: 4px 0; }
+.md table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.md th, .md td { border: 1px solid rgb(var(--line)); padding: 8px 10px; text-align: left; vertical-align: top; }
+.md th { background: rgb(var(--ink) / 0.06); }
+.md blockquote { margin: 14px 0; padding: 10px 16px; border-left: 4px solid rgb(var(--pen)); background: rgb(var(--pen) / 0.07); border-radius: 0 12px 12px 0; }
+.md pre { background: rgb(var(--ink) / 0.06); padding: 12px; border-radius: 12px; font-size: 14px; }
+.md hr { border: 0; border-top: 1px solid rgb(var(--line)); margin: 28px 0; }
