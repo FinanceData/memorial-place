@@ -63,7 +63,7 @@ export default function Manual() {
             data-testid="manual-video"
           >
             <source src={manualAsset('demo.mp4')} type="video/mp4" />
-            {avail['demo.vtt'] !== false && <track kind="subtitles" src={manualAsset('demo.vtt')} srcLang="ko" label="한국어" default />}
+            {avail['demo.vtt'] !== false && <track kind="subtitles" src={manualAsset('demo.vtt')} srcLang="ko" label="한국어(영상에 자막이 이미 들어 있음)" />}
           </video>
         ) : (
           <div className="grid aspect-video place-items-center bg-ink/5 text-sub" data-testid="manual-video">

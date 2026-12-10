@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>로키패스 시연 영상 무대</title>
+<!--
+  녹화 전용 무대(앱 배포본에는 들어가지 않는다).
+  1280×720: 위 600px = 앱(iframe) 또는 장면, 아래 120px = 자막 띠(자막은 ffmpeg가 demo.srt로 굽는다).
+  scripts/record-demo.mjs가 window.stage API로 장면·장 표시·가짜 커서를 조작한다.
+-->
+<style>
+:root { --paper:#FFFCF5; --card:#fff; --ink:#16181D; --sub:#5C6270; --line:#E7E1D3; --pen:#2946FF; --hl:#FFE24D; --hot:#D6285C; --ok:#0E7C70; }
+* { box-sizing: border-box; }
+html, body { margin: 0; width: 1280px; height: 720px; overflow: hidden; background: var(--ink);
+  font-family: "Noto Sans KR", "Noto Sans CJK KR", sans-serif; color: var(--ink); word-break: keep-all; }
+#screen { position: absolute; left: 0; top: 0; width: 1280px; height: 600px; overflow: hidden; background: var(--paper); }
+#app { position: absolute; inset: 0; width: 1280px; height: 600px; border: 0; display: block; }
+.scene { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .45s ease, visibility 0s linear .45s; background: var(--paper); overflow: hidden; }
+.scene.on { opacity: 1; visibility: visible; transition: opacity .45s ease; }
+
+/* 자막 띠: 위쪽 줄에 장 표시, 아래쪽은 자막 자리 */
+#band { position: absolute; left: 0; top: 600px; width: 1280px; height: 120px; background: var(--ink); }
+#chapter { position: absolute; left: 24px; top: 12px; display: flex; gap: 12px; align-items: center; font-size: 14px; color: #A5AAB8; }
+#chapter .dots { display: flex; gap: 4px; }
+#chapter .dots i { width: 20px; height: 5px; border-radius: 3px; background: #343846; }
+#chapter .dots i.done { background: #6D7BFF; }
+#chapter .dots i.now { background: var(--hl); }
+#chapter b { color: #fff; font-weight: 700; }
+#brand { position: absolute; right: 24px; top: 9px; display: flex; gap: 8px; align-items: center; font-size: 14px; color: #A5AAB8; }
+#brand svg { width: 20px; height: 20px; }
+
+/* 가짜 커서(헤드리스 화면 캡처에는 마우스가 찍히지 않는다) */
+#cursor { position: absolute; left: 0; top: 0; z-index: 50; pointer-events: none; transform: translate(640px, 300px);
+  transition: transform .5s cubic-bezier(.3,.7,.2,1), opacity .3s; filter: drop-shadow(0 2px 3px rgba(0,0,0,.35)); opacity: 0; }
+#cursor.on { opacity: 1; }
+.ripple { position: absolute; z-index: 49; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
+  border: 3px solid var(--pen); background: rgba(41,70,255,.12); pointer-events: none; animation: rip .55s ease-out forwards; }
+@keyframes rip { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+
+/* ① 제목 */
+#title { display: grid; grid-template-columns: 560px 1fr; align-items: center; padding: 0 64px; gap: 24px;
+  background: radial-gradient(circle at 85% 20%, #FFF3B0 0, transparent 38%), var(--paper); }
+#title .logo { width: 96px; height: 96px; }
+#title h1 { margin: 18px 0 4px; font-size: 76px; font-weight: 900; letter-spacing: -2px; line-height: 1.05; }
+#title h1 small { font-size: 30px; font-weight: 700; color: var(--sub); letter-spacing: 0; margin-left: 10px; }
+#title .sub { margin: 0 0 22px; font-size: 26px; color: var(--sub); font-weight: 600; }
+#title .tag { margin: 0; font-size: 40px; font-weight: 900; }
+#title .tag span { background: linear-gradient(transparent 58%, var(--hl) 58%); }
+#title .fade { opacity: 0; transform: translateY(10px); }
+#title.play .fade { animation: up .7s ease forwards; }
+#title.play .f2 { animation-delay: .5s; } #title.play .f3 { animation-delay: 1s; } #title.play .f4 { animation-delay: 1.6s; }
+@keyframes up { to { opacity: 1; transform: none; } }
+.route { position: relative; height: 460px; }
+.route svg.path { position: absolute; inset: 0; width: 100%; height: 100%; }
+.route .trail { stroke: var(--pen); stroke-width: 5; fill: none; stroke-dasharray: 2 14; stroke-linecap: round; opacity: .55; }
+.route .station { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0; transform: scale(.6); }
+#title.play .route .station { animation: pop .5s cubic-bezier(.3,1.5,.5,1) forwards; }
+@keyframes pop { to { opacity: 1; transform: none; } }
+.route .bubble { width: 92px; height: 92px; border-radius: 28px; background: var(--card); border: 2px solid var(--line);
+  display: grid; place-items: center; font-size: 46px; box-shadow: 0 8px 20px rgba(22,24,29,.08); position: relative; }
+.route .bubble b { position: absolute; left: -10px; top: -10px; width: 32px; height: 32px; border-radius: 50%; background: var(--ink); color: #fff;
+  font-size: 16px; display: grid; place-items: center; }
+.route .name { font-size: 19px; font-weight: 800; }
+.route .walker { position: absolute; width: 26px; height: 26px; border-radius: 50%; background: var(--hl); border: 4px solid var(--pen);
+  offset-path: path("M 70 68 C 200 40, 300 90, 330 142 S 500 200, 456 242 S 220 300, 156 346 S 380 430, 520 398"); offset-distance: 0%; opacity: 0; }
+#title.play .route .walker { animation: walk 7s ease-in-out 3.6s forwards; }
+@keyframes walk { 0% { opacity: 1; offset-distance: 0%; } 92% { opacity: 1; } 100% { opacity: 0; offset-distance: 100%; } }
+
+/* ② 문제 */
+#problem { display: grid; grid-template-columns: 600px 1fr; gap: 40px; align-items: center; padding: 0 64px; }
+.note { position: relative; height: 500px; background: #fff; border-radius: 10px; transform: rotate(-1.6deg); box-shadow: 0 14px 40px rgba(22,24,29,.14);
+  background-image: repeating-linear-gradient(transparent 0 61px, #CFE0F5 61px 63px); background-position: 0 92px; padding: 22px 40px 0 96px; }
+.note::before { content: ""; position: absolute; left: 70px; top: 0; bottom: 0; width: 2px; background: #F2A7B6; }
+.note h2 { margin: 0 0 14px; font: 46px/1.2 "Nanum Pen Script", cursive; color: #3A3F4B; }
+.note .time { position: absolute; right: 24px; top: 26px; font: 32px "Nanum Pen Script", cursive; color: var(--hot); opacity: 0; }
+.note ol { list-style: none; margin: 0; padding: 0; }
+.note li { position: relative; height: 63px; font: 50px/63px "Nanum Pen Script", cursive; color: #1C2C6B; }
+.note li .w { display: inline-block; clip-path: inset(0 100% 0 0); }
+#problem.play .note li .w { animation: write .9s steps(18, end) forwards; }
+#problem.play .note li:nth-child(1) .w { animation-delay: .3s; } #problem.play .note li:nth-child(2) .w { animation-delay: 1.2s; }
+#problem.play .note li:nth-child(3) .w { animation-delay: 2.1s; } #problem.play .note li:nth-child(4) .w { animation-delay: 3s; }
+#problem.play .note li:nth-child(5) .w { animation-delay: 3.9s; }
+@keyframes write { to { clip-path: inset(0 0 0 0); } }
+#problem.play .note .time { animation: show .4s ease 5.2s forwards; }
+@keyframes show { to { opacity: 1; } }
+.note li .q { position: absolute; left: 0; top: 0; color: var(--hot); opacity: 0; }
+#problem.play .note li.gone .w { animation: write .9s steps(18, end) forwards, erase 1.2s ease forwards; }
+#problem.play .note li.gone:nth-child(3) .w { animation-delay: 2.1s, 6.6s; }
+#problem.play .note li.gone:nth-child(5) .w { animation-delay: 3.9s, 7.6s; }
+@keyframes erase { to { opacity: 0; filter: blur(6px); } }
+#problem.play .note li.gone:nth-child(3) .q { animation: show .5s ease 7.6s forwards; }
+#problem.play .note li.gone:nth-child(5) .q { animation: show .5s ease 8.6s forwards; }
+.eraser { position: absolute; width: 120px; height: 54px; border-radius: 14px; background: linear-gradient(90deg, #F7B6C7 0 65%, #3E5BFF 65%);
+  box-shadow: 0 6px 14px rgba(0,0,0,.18); left: 60px; opacity: 0; }
+#problem.play .eraser.e1 { top: 222px; animation: rub 1.3s ease-in-out 6.4s forwards; }
+#problem.play .eraser.e2 { top: 348px; animation: rub 1.3s ease-in-out 7.4s forwards; }
+@keyframes rub { 0% { opacity: 1; transform: translateX(0) rotate(-8deg); } 25% { transform: translateX(180px) rotate(6deg); }
+  50% { transform: translateX(40px) rotate(-6deg); } 75% { transform: translateX(260px) rotate(6deg); } 100% { opacity: 0; transform: translateX(320px); } }
+.why { opacity: 0; transform: translateX(16px); }
+#problem.play .why { animation: up .7s ease 9.6s forwards; }
+.why h3 { margin: 0 0 16px; font-size: 34px; font-weight: 900; }
+.why .row { display: grid; grid-template-columns: 56px 1fr; gap: 14px; align-items: center; padding: 16px 18px; border-radius: 18px; background: var(--card);
+  border: 2px solid var(--line); margin-bottom: 12px; }
+.why .row .ic { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; font-weight: 900; }
+.why .row.ok .ic { background: rgba(14,124,112,.12); color: var(--ok); }
+.why .row.no .ic { background: rgba(214,40,92,.12); color: var(--hot); }
+.why .row b { display: block; font-size: 23px; }
+.why .row span { font-size: 17px; color: var(--sub); }
+.why .bottom { margin: 18px 0 0; font-size: 22px; font-weight: 800; }
+.why .bottom span { background: linear-gradient(transparent 58%, var(--hl) 58%); }
+
+/* ⑧ 캘린더 */
+#calendar { padding: 22px 36px; }
+#calendar header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 12px; }
+#calendar h2 { margin: 0; font-size: 26px; font-weight: 900; }
+#calendar header p { margin: 0; font-size: 15px; color: var(--sub); }
+#calendar .months { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.month { background: var(--card); border: 1.5px solid var(--line); border-radius: 18px; padding: 12px 14px 14px; }
+.month h3 { margin: 0 0 8px; font-size: 20px; font-weight: 800; }
+.month .grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.month .dow { font-size: 12px; color: var(--sub); text-align: center; font-weight: 700; }
+.month .day { height: 64px; border-radius: 8px; background: #FBF8F0; padding: 3px 5px; font-size: 12px; color: var(--sub); overflow: hidden; }
+.month .day.blank { background: transparent; }
+.month .day.today { outline: 2px solid var(--pen); }
+.month .day .ev { margin-top: 2px; border-radius: 5px; padding: 1px 4px; font-size: 11px; line-height: 1.35; color: #fff; background: var(--pen);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: 0; transform: scale(.7); }
+.month .day .ev.wrong { background: var(--hot); }
+.month .day .ev.exam { background: var(--ink); }
+#calendar.play .ev { animation: pop .45s cubic-bezier(.3,1.5,.5,1) forwards; }
+
+/* ⑨ 마무리 */
+#closing { display: grid; grid-template-columns: 1fr 284px; gap: 36px; padding: 34px 64px 34px 56px; align-items: center; }
+#closing h2 { margin: 0 0 14px; font-size: 22px; color: var(--sub); font-weight: 800; letter-spacing: 1px; }
+.ev3 { display: grid; gap: 10px; }
+.ev3 .row { display: grid; grid-template-columns: 170px 1fr; gap: 16px; align-items: center; background: var(--card); border: 2px solid var(--line);
+  border-radius: 18px; padding: 10px 18px; opacity: 0; transform: translateY(10px); }
+#closing.play .ev3 .row { animation: up .6s ease forwards; }
+#closing.play .ev3 .row:nth-child(2) { animation-delay: .35s; } #closing.play .ev3 .row:nth-child(3) { animation-delay: .7s; }
+.ev3 .num { font-size: 40px; font-weight: 900; color: var(--pen); letter-spacing: -1px; }
+.ev3 b { display: block; font-size: 21px; }
+.ev3 span { font-size: 15px; color: var(--sub); }
+.url { margin-top: 20px; padding: 14px 20px; border-radius: 18px; background: var(--ink); color: #fff; opacity: 0; }
+#closing.play .url { animation: up .6s ease 1.2s forwards; }
+.url p { margin: 0; font-size: 17px; color: #C9CDD8; }
+.url strong { display: block; font-size: 33px; letter-spacing: -.3px; font-weight: 800; color: #fff; }
+.url strong em { font-style: normal; color: var(--hl); }
+.qr { text-align: center; opacity: 0; }
+#closing.play .qr { animation: up .6s ease 1.5s forwards; }
+.qr img { width: 280px; height: 280px; border-radius: 18px; border: 2px solid var(--line); background: #fff; display: block; }
+.qr p { margin: 10px 0 0; font-size: 17px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div id="screen">
+  <iframe id="app" name="app" title="로키패스" src="about:blank"></iframe>
+
+  <section class="scene" id="blank" aria-hidden="true"></section>
+
+  <section class="scene" id="title" aria-label="제목">
+    <div>
+      <svg class="logo fade" viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="#2946ff"/><path d="M11 29V15l9-6 9 6v14Z" fill="#fff"/><rect x="17" y="20" width="6" height="9" rx="1" fill="#ffe24d"/></svg>
+      <h1 class="fade f2">로키패스<small>LociPass</small></h1>
+      <p class="sub fade f3">기억의 궁전 자격증 암기 트레이너</p>
+      <p class="tag fade f4"><span>목록이 사라지지 않게.</span></p>
+    </div>
+    <div class="route" aria-hidden="true">
+      <svg class="path" viewBox="0 0 600 460"><path class="trail" d="M 70 68 C 200 40, 300 90, 330 142 S 500 200, 456 242 S 220 300, 156 346 S 380 430, 520 398"/></svg>
+      <div class="station" style="left:24px;top:22px;animation-delay:2.2s"><div class="bubble"><b>1</b>🚪</div><div class="name">현관</div></div>
+      <div class="station" style="left:284px;top:96px;animation-delay:2.7s"><div class="bubble"><b>2</b>👟</div><div class="name">신발장</div></div>
+      <div class="station" style="left:410px;top:196px;animation-delay:3.2s"><div class="bubble"><b>3</b>🛋️</div><div class="name">거실 소파</div></div>
+      <div class="station" style="left:110px;top:300px;animation-delay:3.7s"><div class="bubble"><b>4</b>📺</div><div class="name">TV장</div></div>
+      <div class="station" style="left:474px;top:352px;animation-delay:4.2s"><div class="bubble"><b>5</b>🍳</div><div class="name">주방</div></div>
+      <div class="walker"></div>
+    </div>
+  </section>
+
+  <section class="scene" id="problem" aria-label="문제">
+    <div class="note">
+      <h2>OSI 7계층 외우기</h2>
+      <div class="time">시험 전날 밤 11시</div>
+      <ol>
+        <li><span class="w">1. 물리 계층</span></li>
+        <li><span class="w">2. 데이터링크 계층</span></li>
+        <li class="gone"><span class="w">3. 네트워크 계층</span><span class="q">3. ……?</span></li>
+        <li><span class="w">4. 전송 계층</span></li>
+        <li class="gone"><span class="w">5. 세션 계층</span><span class="q">5. ……?</span></li>
+      </ol>
+      <div class="eraser e1"></div>
+      <div class="eraser e2"></div>
+    </div>
+    <div class="why">
+      <h3>왜 사라질까?</h3>
+      <div class="row ok"><div class="ic">✓</div><div><b>보면 안다 — 재인</b><span>요약을 다시 읽으면 전부 익숙하다</span></div></div>
+      <div class="row no"><div class="ic">✗</div><div><b>스스로 꺼낸다 — 인출</b><span>시험장에는 다시 읽을 요약이 없다</span></div></div>
+      <p class="bottom">필요한 건 <span>꺼내는 길</span> — 기억의 궁전</p>
+    </div>
+  </section>
+
+  <section class="scene" id="calendar" aria-label="캘린더">
+    <header><h2>📅 .ics를 캘린더에 넣은 모습</h2><p>예시 화면 · 회차마다 30분 일정과 10분 전 알림 · 한국 표준시</p></header>
+    <div class="months"></div>
+  </section>
+
+  <section class="scene" id="closing" aria-label="마무리">
+    <div>
+      <h2>근거 — 뇌과학 3개 숫자</h2>
+      <div class="ev3">
+        <div class="row"><div class="num">2배+</div><div><b>막스플랑크 · 하루 30분 × 6주</b><span>단어 26개 → 62개, 4개월 뒤에도 유지 (Dresler et al., 2017, Neuron)</span></div></div>
+        <div class="row"><div class="num">2.8배</div><div><b>모나쉬대 · 장소 + 이야기 연결</b><span>장소법 단독은 1.4배 (Monash University, 2021)</span></div></div>
+        <div class="row"><div class="num">튀는 장면</div><div><b>폰 레스토루프 효과</b><span>다른 것과 구별되는 항목이 더 잘 기억된다 (von Restorff, 1933)</span></div></div>
+      </div>
+      <div class="url"><p>지금 열어 보세요 · 로그인·API 키 없이 바로 체험</p><strong id="site-url"></strong></div>
+    </div>
+    <div class="qr"><img src="qr.png" alt="배포 주소 QR"><p>휴대폰으로 스캔</p></div>
+  </section>
+</div>
+
+<div id="band">
+  <div id="chapter"><div class="dots"></div><span></span></div>
+  <div id="brand"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="2" y="2" width="36" height="36" rx="10" fill="#2946ff"/><path d="M11 29V15l9-6 9 6v14Z" fill="#fff"/><rect x="17" y="20" width="6" height="9" rx="1" fill="#ffe24d"/></svg>로키패스</div>
+</div>
+
+<svg id="cursor" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2l15 11-6.5 1.2L16 21l-3 1.4-3.4-6.8L4 20z" fill="#fff" stroke="#16181D" stroke-width="1.6" stroke-linejoin="round"/></svg>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const pad = (n) => String(n).padStart(2, '0');
+let zTop = 1;
+window.stage = {
+  /** 새 장면을 맨 위에서 서서히 띄우고, 다 덮은 뒤에 이전 장면을 내린다(겹치는 동안 앱이 비쳐 보이지 않게). name이 없으면 앱을 드러낸다. */
+  show(name) {
+    const next = name ? document.getElementById(name) : null;
+    const prev = [...document.querySelectorAll('.scene.on')].filter((s) => s !== next);
+    if (!next) { prev.forEach((s) => s.classList.remove('on', 'play')); return; }
+    next.style.zIndex = String(++zTop);
+    next.classList.remove('play');
+    void next.offsetWidth;
+    next.classList.add('on', 'play');
+    setTimeout(() => prev.forEach((s) => s.classList.remove('on', 'play')), 520);
+  },
+  chapter(i, total, label) {
+    $('#chapter .dots').innerHTML = Array.from({ length: total }, (_, k) => `<i class="${k + 1 < i ? 'done' : k + 1 === i ? 'now' : ''}"></i>`).join('');
+    $('#chapter span').innerHTML = `<b>${i}/${total}</b> · ${label}`;
+  },
+  setUrl(url) {
+    const m = /^(https?:\/\/[^/]+)(.*)$/.exec(url);
+    $('#site-url').innerHTML = m ? `${m[1]}<em>${m[2]}</em>` : url;
+  },
+  cursor(x, y, visible = true) {
+    const c = $('#cursor');
+    c.classList.toggle('on', visible);
+    c.style.transform = `translate(${x - 4}px, ${y - 2}px)`;
+  },
+  ripple(x, y) {
+    const r = document.createElement('div');
+    r.className = 'ripple';
+    r.style.left = x + 'px';
+    r.style.top = y + 'px';
+    document.body.appendChild(r);
+    setTimeout(() => r.remove(), 700);
+  },
+  /** events: [{ start: 'YYYYMMDDTHHMMSS'(KST), title, kind: 'main'|'wrong'|'exam' }] */
+  calendar(events, todayKey) {
+    const byDay = {};
+    for (const e of events) (byDay[e.start.slice(0, 8)] ??= []).push(e);
+    const keys = Object.keys(byDay).sort();
+    const first = keys[0];
+    const months = [];
+    let y = Number(first.slice(0, 4)), m = Number(first.slice(4, 6));
+    for (let k = 0; k < 2; k++) { months.push([y, m]); m++; if (m > 12) { m = 1; y++; } }
+    let delay = 0.2;
+    $('#calendar .months').innerHTML = months.map(([yy, mm]) => {
+      const startDow = new Date(Date.UTC(yy, mm - 1, 1)).getUTCDay();
+      const days = new Date(Date.UTC(yy, mm, 0)).getUTCDate();
+      let cells = ['일', '월', '화', '수', '목', '금', '토'].map((d) => `<div class="dow">${d}</div>`).join('');
+      for (let i = 0; i < startDow; i++) cells += '<div class="day blank"></div>';
+      for (let d = 1; d <= days; d++) {
+        const key = `${yy}${pad(mm)}${pad(d)}`;
+        const evs = (byDay[key] ?? []).map((e) => {
+          const t = `${e.start.slice(9, 11)}:${e.start.slice(11, 13)}`;
+          const html = `<div class="ev ${e.kind}" style="animation-delay:${delay.toFixed(2)}s">${t} ${e.title}</div>`;
+          delay += 0.35;
+          return html;
+        }).join('');
+        cells += `<div class="day${key === todayKey ? ' today' : ''}">${d}${evs}</div>`;
+      }
+      return `<div class="month"><h3>${yy}년 ${mm}월</h3><div class="grid">${cells}</div></div>`;
+    }).join('');
+  },
+};
+</script>
+</body>
+</html>
