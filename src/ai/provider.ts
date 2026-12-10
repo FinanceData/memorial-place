@@ -6,7 +6,7 @@ import { geminiComplete } from './gemini';
 import { compatComplete } from './compat';
 import { claudeComplete } from './claude';
 import { parseAndValidate, type RawChunk } from './validate';
-import { fallbackAnalyze, fallbackScene, fallbackScenes } from './fallback';
+import { FALLBACK_SKELETON_WORDS, fallbackAnalyze, fallbackScene, fallbackScenes } from './fallback';
 import { PROMPTS, fill } from './prompts';
 import { motifTokens, overlappingIndexes } from '../lib/overlap';
 
@@ -146,7 +146,7 @@ export async function generateScenes(input: SceneInput, s: Settings, opts: GenOp
     opts.onProgress?.(out.length, total);
   }
   // 겹치기 방지: 소재 중복률 30% 초과 장면은 1회만 다시 만든다(최대 3개)
-  const flagged = overlappingIndexes(out.map((o) => o.scene ?? ''), stations.map((st) => st.name)).slice(0, 3);
+  const flagged = overlappingIndexes(out.map((o) => o.scene ?? ''), [...stations.map((st) => st.name), ...FALLBACK_SKELETON_WORDS]).slice(0, 3);
   for (const idx of flagged) {
     try {
       const c = input.chunks[idx];

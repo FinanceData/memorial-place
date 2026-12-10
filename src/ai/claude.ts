@@ -18,10 +18,21 @@ export function claudeSample(): Promise<SampleFn | null> {
     samplePromise = Promise.resolve(null);
     return samplePromise;
   }
-  samplePromise = Promise.race([
+  // use()는 늦게(수십 초) 풀릴 수 있다: 20초 안에 답이 없으면 이번에는 숨기고, 다음에 다시 묻는다
+  let timedOut = false;
+  const p = Promise.race([
     host.use('sample').then((v) => (typeof v === 'function' ? (v as SampleFn) : null)),
-    new Promise<null>((res) => setTimeout(() => res(null), 8000)),
+    new Promise<null>((res) =>
+      setTimeout(() => {
+        timedOut = true;
+        res(null);
+      }, 20000),
+    ),
   ]).catch(() => null);
+  samplePromise = p.then((v) => {
+    if (!v && timedOut) samplePromise = null;
+    return v;
+  });
   return samplePromise;
 }
 

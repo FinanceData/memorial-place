@@ -7,7 +7,7 @@ import { SceneCard } from '../components/SceneCard';
 import { ConfirmModal, ErrorState, Loading, ProgressBar, Why } from '../components/ui';
 import { generateScenes, isLive, regenerateOne } from '../ai/provider';
 import { AiError, userMessage } from '../ai/errors';
-import { fallbackScene } from '../ai/fallback';
+import { FALLBACK_SKELETON_WORDS, fallbackScene } from '../ai/fallback';
 import { overlappingIndexes } from '../lib/overlap';
 import type { Chunk, PalaceSet } from '../types';
 
@@ -43,7 +43,7 @@ export default function Cards() {
   const ctrl = useRef<AbortController | null>(null);
 
   const chunks = useMemo(() => (set ? sortedChunks(set).map((c) => (preview[c.id] ? { ...c, ...preview[c.id] } : c)) : []), [set, preview]);
-  const flagged = useMemo(() => new Set(overlappingIndexes(chunks.map((c) => c.scene), set?.palace.stations.map((s) => s.name) ?? [])), [chunks, set]);
+  const flagged = useMemo(() => new Set(overlappingIndexes(chunks.map((c) => c.scene), [...(set?.palace.stations.map((s) => s.name) ?? []), ...FALLBACK_SKELETON_WORDS])), [chunks, set]);
 
   const runGeneration = async (target: PalaceSet, useDemo = false) => {
     const s = useDemo ? { ...settings, provider: 'demo' as const } : settings;
@@ -102,11 +102,12 @@ export default function Cards() {
   const fillRest = async () => {
     const latest = useAppStore.getState().sets[set.id] ?? set;
     const sorted = sortedChunks(latest);
+    const seed = Date.now() % 9973;
     const next = latest.chunks.map((c) => {
       if (c.scene) return c;
       const i = sorted.findIndex((x) => x.id === c.id);
       const nextSt = sorted[i + 1] ? stationOf(latest, sorted[i + 1].stationId) : undefined;
-      return { ...c, ...fallbackScene(c, stationOf(latest, c.stationId) ?? { name: '' }, Date.now() % 9973, nextSt) };
+      return { ...c, ...fallbackScene(c, stationOf(latest, c.stationId) ?? { name: '' }, seed, nextSt) };
     });
     await saveSet({ ...latest, chunks: next });
     setGen(null);

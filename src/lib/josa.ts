@@ -18,5 +18,7 @@ export function josa(word: string, pair: '이/가' | '을/를' | '은/는' | '�
     const rieul = code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 === 8;
     return word + (hasBatchim(word) && !rieul ? withB : without);
   }
+  // '와/과'만 앞뒤가 반대다: 받침이 있으면 '과', 없으면 '와'
+  if (pair === '와/과') return word + (hasBatchim(word) ? '과' : '와');
   return word + (hasBatchim(word) ? withB : without);
 }

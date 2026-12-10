@@ -1,5 +1,6 @@
 // 규칙 기반 청크 분해 — 순수 함수 (AI 키가 없을 때의 본선 경로)
 import type { Chunk, Station } from '../types';
+import { josa } from './josa';
 
 export const MAX_INPUT = 20000;
 export const ACT_SIZE = 20; // 세션당 상한
@@ -16,6 +17,7 @@ const STOP = new Set([
   '그리고', '및', '등', '하는', '있다', '있는', '것', '수', '위해', '위한', '대한', '대해', '통해', '경우', '한다', '된다',
   '이다', '하며', '하고', '되는', '같은', '모든', '또는', '혹은', '가장', '매우', '사용', '사용한다', '말한다', '의미',
   '나타낸다', '있음', '없음', '해당', '관련', '이런', '그런', '여러', '다른', '각각', '때문', '이후', '이전', '정도',
+  '함께', '서로', '일부', '문제', '하나', '하는', '것이', '모두', '전부', '바로', '먼저', '자주', '항상', '다시', '모든', '어떤', '무엇',
 ]);
 const PARTICLE = /(으로써|으로서|에서는|에게서|이라는|으로|에서|에게|까지|부터|처럼|보다|이며|이고|과의|와의|은|는|이|가|을|를|의|에|와|과|도|만|로)$/;
 
@@ -111,11 +113,20 @@ export function truncate(s: string, max: number): string {
   return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,·]+$/, '') + '…';
 }
 
+// '불필요한'·'허용하는'·'제거한다'처럼 명사+하다 꼴이면 명사만 남긴다
+const HADA = /(하는|하고|하며|하여|해야|한다|하다|된다|되는|되어|시킨|시켜|한)$/;
+
 export function tokenize(s: string): string[] {
   return s
     .split(/[\s,·・/()[\]{}<>:;"'“”‘’!?.…—–=→⇒+~]+/)
     .map((t) => (t.length >= 3 ? t.replace(PARTICLE, '') : t))
+    .map((t) => (t.length >= 3 && /^[가-힣]+$/.test(t) && HADA.test(t) && t.replace(HADA, '').length >= 2 ? t.replace(HADA, '') : t))
     .filter((t) => (t.length >= 2 || /^[A-Za-z0-9]{2,}$/.test(t)) && !STOP.has(t));
+}
+
+/** 용언처럼 끝나는 낱말(지우면·고쳐져·어긋나)인가 — 장면 소재·채점 키워드로는 약하다 */
+export function isPredicateLike(t: string): boolean {
+  return /[가-힣]$/.test(t) && (/(한|면|져|야|는|던|된|운|게|고|며|서|다|해|되|나|지|을|를|른|린|진)$/.test(t) || (t.length === 2 && /[이가은는]$/.test(t)));
 }
 
 export function extractKeywords(term: string | undefined, def: string, max = 5): string[] {
@@ -123,17 +134,21 @@ export function extractKeywords(term: string | undefined, def: string, max = 5):
   const push = (t: string) => {
     if (out.length < max && !out.some((o) => o === t || o.includes(t) || t.includes(o))) out.push(t);
   };
+  // 용언처럼 끝나는 낱말(불필요한·지우면·고쳐져)은 장면 소재·채점 키워드로 약하므로 명사 다음으로 미룬다
+  const predicate = isPredicateLike;
   if (term) tokenize(term).forEach(push);
   const defTokens = tokenize(def);
   defTokens.filter((t) => /[0-9A-Za-z]/.test(t)).forEach(push);
-  [...defTokens].sort((a, b) => b.length - a.length).forEach(push);
+  const byLength = [...defTokens].sort((a, b) => b.length - a.length);
+  byLength.filter((t) => !predicate(t)).forEach(push);
+  byLength.filter(predicate).forEach(push);
   return out;
 }
 
 function buildHint(term: string | undefined, keywords: string[]): string {
   const head = (term ?? keywords[0] ?? '').replace(/\s+/g, '');
   if (!head) return '';
-  return `'${head[0]}'로 시작 · ${head.length}글자 · 핵심어 ${keywords.length}개`;
+  return `${josa(`'${head[0]}'`, '으로/로')} 시작 · ${head.length}글자 · 핵심어 ${keywords.length}개`;
 }
 
 export interface ChunkTextResult {
@@ -164,6 +179,10 @@ export function chunkText(text: string, hardMax = HARD_MAX): ChunkTextResult {
       tags: [],
     };
   });
+  // 여러 청크에 같이 나오는 낱말(예: '이상')은 장면의 주인공이 되지 않도록 뒤로 보낸다
+  const df = new Map<string, number>();
+  chunks.forEach((c) => new Set(c.keywords).forEach((k) => df.set(k, (df.get(k) ?? 0) + 1)));
+  for (const c of chunks) c.keywords = [...c.keywords].sort((a, b) => Number((df.get(a) ?? 0) > 1) - Number((df.get(b) ?? 0) > 1));
   return { chunks, dropped: Math.max(0, items.length - kept.length) };
 }
 
